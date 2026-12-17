@@ -9,6 +9,7 @@ data class Guard(
     val connection: Connection = Connection(false, -1),
     val seconds: Int = 0,
     val since: Long = 0,
+    val volumeLimited: Boolean = false,
     val message: String = ""
 ) {
     val running get() = phase in listOf(Phase.Arming, Phase.Protected, Phase.Alarm)

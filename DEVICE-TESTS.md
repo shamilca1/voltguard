@@ -15,9 +15,12 @@ Record phone, Android build, battery policy, app version, power source, audio ro
 | Remove recent task | Unplug should still trigger on standard Android | Service independent of task, some vendors kill both |
 | Battery saver and restricted app battery policy | Test after extended idle, verify visible monitoring | Background restrictions may delay delivery or kill service |
 | Silent mode and media volume zero | Sound via nonzero alarm stream | Vendor policy can suppress or attenuate sound |
-| Alarm stream zero, DND before and during session | Block known mute and restrictive DND at arm, remain latched on later loss | Priority-only blocked conservatively. Policy changes after arm can silence output |
+| Alarm at 0, midrange and max | Preview and cancelled countdown leave original level intact. Arm raises to max or fails visibly. Disarm restores original | Fixed volume or restrictive device policy may prevent changes |
+| Lower alarm via Sound settings while protected, during siren, after reconnect and after failed auth | Expect maximum to be reapplied. Verify media and call levels are unchanged. Disarm and verify normal control resumes | Brief reductions possible. Android may delay or deny writes |
+| DND before and during session | Block restrictive DND at arm, remain latched on later loss | Priority-only blocked conservatively. Policy changes after arm can silence output |
+| Open power menu from lock screen | Normal OS controls remain available. Check for vendor unlock requirement | Shutdown ends monitoring and may leave alarm level at max |
 | Incoming and answered call | Alarm state latches. Check sound during and after call | Calls can take audio priority or change routing |
-| Bluetooth headset and wired headset separately, connect before and after arming | Prefer handset speaker. Test both actual unplug and preview | Android may ignore preferred device. Treat headset-only output as a failed handset test |
+| Bluetooth headset and wired headset separately, connect before and after arming with headsets unworn and away from ears | Prefer handset speaker. Test both actual unplug and preview | Android may ignore preferred device. Treat headset-only output as a failed handset test |
 | Wrong fingerprint, wrong credential, cancel and retry | Alarm and protection persist until system success | System controls lockout, biometric strength and fallback |
 | Start disarm then unplug during prompt | Alarm requires fresh authentication | Callback is bound to service and expected phase |
 | Kill process, force stop, Android active apps Stop | Protection ends, reopening shows inactive | No restart guarantee or recovery of missed events |

@@ -41,8 +41,8 @@ fun Context.problem(o: Options): String? {
             !notifications.areNotificationsEnabled() ||
             notifications.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE ->
             "Enable VoltGuard and monitoring notifications in Android settings."
-        audio.getStreamVolume(AudioManager.STREAM_ALARM) == 0 || audio.isStreamMute(AudioManager.STREAM_ALARM) ->
-            "Raise the system alarm volume in Sound settings."
+        audio.isVolumeFixed || audio.getStreamMaxVolume(AudioManager.STREAM_ALARM) <= 0 ->
+            "Android prevents alarm volume adjustment on this device."
         notifications.currentInterruptionFilter !in listOf(NotificationManager.INTERRUPTION_FILTER_ALL,
             NotificationManager.INTERRUPTION_FILTER_ALARMS) -> "Turn off Do Not Disturb or select Alarms only."
         audio.mode != AudioManager.MODE_NORMAL -> "End the call or other audio session and retry."

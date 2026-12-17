@@ -118,10 +118,11 @@ private fun Home(g: Guard, issue: String?, action: ()->Unit, systemSettings: ()-
                 alarm -> Note("Security alarm triggered. Reconnecting the charger won’t stop it.", Color.White)
                 unavailable -> Unit
                 g.phase == Phase.Arming -> Note("Keep your charger connected.")
-                enabled -> Note("Protection is off. Arm to sound an alarm if power is lost.")
+                enabled -> Note("Arming raises all phone alarms to maximum and reverses volume reductions where Android allows. Remove headphones first.", amber)
                 else -> Note("Protection is off. Plug in to get started.")
             }
             if (g.message.isNotEmpty()) Note(g.message, amber)
+            if (g.running && g.volumeLimited) Note("Android limited the alarm volume. Check Sound settings.", amber)
             Spacer(Modifier.weight(1f))
             if (!g.running && issue != null && enabled) {
                 if (issue != g.message) Note(issue, amber)
@@ -131,8 +132,8 @@ private fun Home(g: Guard, issue: String?, action: ()->Unit, systemSettings: ()-
                 shape = rounded, colors = ButtonDefaults.buttonColors(containerColor = if (alarm) Color.White else tone, contentColor = ink)) {
                 Text(button, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             }
-            if (!g.running) Note("Power cuts also trigger the alarm. Test sound and speaker routing before use.")
-            else if (active) Note("Keep VoltGuard running. Force stop or restarting your phone ends protection.")
+            if (!g.running) Note("Power cuts trigger the alarm. Android still allows shutdown, which ends protection.")
+            else if (active) Note("Disarm to restore alarm volume. Shutdown, restart or force stop ends protection.")
         }
     }
 }
@@ -180,12 +181,12 @@ private fun Preferences(o: Options, issue: String?, testing: Boolean, save: (Opt
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Group("Alarm") {
             Choices(listOf("Sweep","Two-tone"), if (o.pulse) 1 else 0) { save(o.copy(pulse = it == 1)) }
-            Text("Volume  ·  ${(o.volume*100).toInt()}% of system alarm")
+            Text("Test volume  ·  ${(o.volume*100).toInt()}% of current alarm level")
             Slider(o.volume, { save(o.copy(volume = it)) }, valueRange = .1f..1f)
             Toggle("Vibration",o.vibrate) { save(o.copy(vibrate = it)) }
             Toggle("Flashlight",o.flash) { save(o.copy(flash = it)) }
             Button(test, Modifier.fillMaxWidth().heightIn(min=50.dp)) { Text(if (testing) "Stop test" else "Test alarm  ·  3 seconds") }
-            Note("Keep away from your ears. Headphones, calls and system settings may redirect or mute sound.")
+            Note("Only the test uses this slider. Protection sets the system alarm volume to maximum until disarmed. Calls and audio routing can affect playback.")
         }
         Group("Arming delay") {
             val times = listOf(0,3,5,10)
@@ -197,6 +198,7 @@ private fun Preferences(o: Options, issue: String?, testing: Boolean, save: (Opt
                 "Strong fingerprint or face unlock where supported, with screen lock fallback.", color = quiet)
         }
         Group("Permissions & reliability") {
+            Text("VoltGuard cannot prevent shutdown. If your phone offers a setting to require unlocking before power off, enable it in Android security settings.", color = quiet)
             Text(issue ?: "Notifications, screen lock and alarm checks passed.", color = if (issue == null) mint else amber)
             Text("Power detection only. A grid outage looks like an unplug. Full or paused charging is fine while Android reports power.", color = quiet)
             Text("If monitoring stops, open App info → Battery and allow unrestricted background use where available. Reopen and arm again after a restart, force stop or permission change.", color = quiet)

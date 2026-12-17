@@ -2,6 +2,8 @@ package dev.voltguard
 
 import android.app.*
 import android.content.*
+import android.database.ContentObserver
+import android.provider.Settings.System.CONTENT_URI
 import android.os.*
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -18,6 +20,13 @@ object Session {
 class GuardService : Service() {
     private val state = Session.state
     private val timer = Handler(Looper.getMainLooper())
+    private val volume by lazy { AlarmVolume(SystemAlarmLevel(system())) }
+    private val volumeCheck = Runnable { checkVolume() }
+    private val volumeObserver = object : ContentObserver(timer) {
+        override fun onChange(selfChange: Boolean) {
+            if (!ended && !state.value.volumeLimited) checkVolume()
+        }
+    }
     private val monitor: ConnectionMonitor by lazy { PowerMonitor(this) {
         if (state.value.phase != Phase.Alarm) fail("Power readings unavailable. Reopen the app.")
     } }
@@ -37,7 +46,8 @@ class GuardService : Service() {
         Session.pending = false
         try {
             startForeground(1, notice("Checking protection"))
-            options = Settings(this).read()
+            // The user's gain slider controls the preview only.
+            options = Settings(this).read().copy(volume = 1f)
             problem(options)?.let { return fail(it) }
             alarm = AlarmController(this, options)
             alarm!!.prepare()
@@ -64,11 +74,37 @@ class GuardService : Service() {
             receive(monitor.read())
             if (ended) return
             problem(options)?.let { fail(it); return }
+            if (!volume.begin()) {
+                fail("Android could not set maximum alarm volume. Check Sound settings and retry.")
+                return
+            }
+            // Some devices don't notify observers for every slider or key change.
+            runCatching { contentResolver.registerContentObserver(CONTENT_URI, true, volumeObserver) }
             update("Protection active")
             state.value = state.value.activate(SystemClock.elapsedRealtime())
+            checkVolume()
         } catch (_: Exception) {
             fail("Monitoring failed. Check system settings and retry.")
         }
+    }
+
+    private fun checkVolume() {
+        val guard = state.value
+        if (ended || (guard.phase != Phase.Protected && guard.phase != Phase.Alarm)) return
+        val limited = !volume.enforce()
+        if (guard.volumeLimited != limited) {
+            state.value = guard.copy(volumeLimited = limited)
+            runCatching {
+                update(when {
+                    limited -> "Check alarm volume · Android limited sound"
+                    guard.phase == Phase.Alarm -> "Charger disconnected · Tap to authenticate"
+                    else -> "Protection active"
+                })
+            }
+        }
+        // Handler delays don't wake a sleeping CPU. Always recheck on loss of power.
+        timer.removeCallbacks(volumeCheck)
+        timer.postDelayed(volumeCheck, if (guard.phase == Phase.Alarm) 500L else 3000L)
     }
 
     private fun receive(c: Connection) {
@@ -78,8 +114,9 @@ class GuardService : Service() {
         state.value = next
         if (!next.running) finishSession()
         else if (next.phase == Phase.Alarm && before.phase != Phase.Alarm) {
+            checkVolume()
             if (alarm?.play() != true) {
-                state.value = next.copy(message = "Audio failed. Check the phone immediately.")
+                state.value = state.value.copy(message = "Audio failed. Check the phone immediately.")
                 retrySound()
             }
             runCatching { update("Charger disconnected · Tap to authenticate") }
@@ -121,9 +158,14 @@ class GuardService : Service() {
     private fun finishSession() {
         ended = true
         timer.removeCallbacksAndMessages(null)
+        runCatching { contentResolver.unregisterContentObserver(volumeObserver) }
         runCatching { monitor.close() }
-        alarm?.close()
+        runCatching { alarm?.close() }
         alarm = null
+        if (!volume.restore()) {
+            android.widget.Toast.makeText(this, "Check your alarm volume. Android blocked restoration.",
+                android.widget.Toast.LENGTH_LONG).show()
+        }
         Session.service = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

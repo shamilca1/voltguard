@@ -40,6 +40,8 @@ stateDiagram-v2
 
 ## Permissions
 
+MODIFY_AUDIO_SETTINGS enables [alarm stream adjustment](https://developer.android.com/reference/android/media/AudioManager#setStreamVolume(int,%20int,%20int)). The service saves the pre-arm level in memory, verifies maximum before activation and reapplies it on settings notifications and unplug. A non-waking Handler checks every 3 seconds while protected and every 500 ms while sounding. Checks may be delayed. Normal teardown restores the saved level. Android policy may reject a change, and abrupt termination can prevent restoration. Other streams are left alone. A consumer app cannot veto shutdown. Global actions restrictions belong to [managed dedicated devices](https://developer.android.com/work/dpc/dedicated-devices/lock-task-mode).
+
 FOREGROUND_SERVICE and FOREGROUND_SERVICE_SPECIAL_USE keep user-requested monitoring visible. POST_NOTIFICATIONS on Android 13+ is an app prerequisite for visibility. USE_BIOMETRIC enables the system prompt. VIBRATE drives alarm feedback. Optional CAMERA grants torch access only when requested. WAKE_LOCK supports active alarm playback only. No network, boot, file, tracking, full-screen intent or DND override access.
 
 ## Visual system

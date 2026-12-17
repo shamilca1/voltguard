@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
     private fun openSettings() {
         val action = when {
             issue?.startsWith("Set a device") == true -> AndroidSettings.ACTION_SECURITY_SETTINGS
-            issue?.startsWith("Raise") == true || issue?.startsWith("Turn off") == true -> AndroidSettings.ACTION_SOUND_SETTINGS
+            issue?.contains("alarm volume") == true || issue?.startsWith("Turn off") == true -> AndroidSettings.ACTION_SOUND_SETTINGS
             else -> AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS
         }
         val intent = Intent(action)
